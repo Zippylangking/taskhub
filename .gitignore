@@ -1,0 +1,17 @@
+
+
+# 二进制文件和临时文件
+
+*.exe
+*.out
+taskhub
+
+#本地配置
+
+config/config.yaml
+
+
+#idea文件
+
+.idea/
+.vscode/
