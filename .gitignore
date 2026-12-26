@@ -15,3 +15,7 @@ config/config.yaml
 
 .idea/
 .vscode/
+
+
+#自己的文件
+*.tex

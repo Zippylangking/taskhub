@@ -1,0 +1,13 @@
+server:
+  port: 8080
+  mode: debug # debug / release
+
+mysql:
+  host: 127.0.0.1
+  port: 3306
+  user: root
+  password: your_password_here
+  dbname: taskhub
+  max_idle_conns: 10
+  max_open_conns: 50
+  conn_max_lifetime: 30 # 单位：分钟
