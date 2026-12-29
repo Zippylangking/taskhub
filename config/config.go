@@ -8,6 +8,7 @@ import (
 type Config struct {
 	Server ServerConfig `mapstructure:"server"`
 	MySQL  MySQLConfig  `mapstructure:"mysql"`
+	JWT    JWTConfig    `mapstructure:"jwt"` //随JWTConfig结构体新增而增加
 }
 
 type ServerConfig struct {
@@ -24,6 +25,12 @@ type MySQLConfig struct {
 	MaxIdleConns    int    `mapstructure:"max_idle_conns"`
 	MaxOpenConns    int    `mapstructure:"max_open_conns"`
 	ConnMaxLifetime int    `mapstructure:"conn_max_lifetime"`
+}
+
+// 新增结构体：注意 mapstructure 标签必须和 yaml 里的字段名一模一样
+type JWTConfig struct {
+	Secret      string `mapstructure:"secret"`
+	ExpireHours int    `mapstructure:"expire_hours"`
 }
 
 var GlobalConfig *Config

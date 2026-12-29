@@ -9,7 +9,7 @@ import (
 
 // CustomClaims 定义要往 JWT 门票里塞哪些信息
 type CustomClaims struct {
-	UserID   int    `json:"user_id"`
+	UserID   uint   `json:"user_id"`
 	Username string `json:"username"`
 
 	// 结构体嵌入（Go 里类似继承的写法）：go允许直接嵌套一个结构体，这样能直接拥有它内部的字段和实现字段的方法
@@ -20,7 +20,7 @@ type CustomClaims struct {
 // GenerateToken 登录成功后调用：生成一张带签名的 JWT 字符串
 // 参数：userID、username 要写进票里的信息；secret 服务器密钥；expireHours 有效小时数
 // 返回值：生成的 Token 字符串；error
-func GenerateToken(userID int, username string, secret string, expireHours int) (string, error) {
+func GenerateToken(userID uint, username string, secret string, expireHours int) (string, error) {
 	now := time.Now()
 	// 1. 填好门票上的所有内容
 	claims := CustomClaims{

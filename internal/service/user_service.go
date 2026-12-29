@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 
+	"github.com/Zippylangking/taskhub/config"
 	"github.com/Zippylangking/taskhub/internal/dao"
 	"github.com/Zippylangking/taskhub/internal/model"
 	"github.com/Zippylangking/taskhub/pkg/utils"
@@ -21,16 +22,21 @@ import (
 拼出一个 model.User 结构体，交给 DAO 存入 MySQL。 */
 
 var (
-	ErrUsernameExists = errors.New("用户名已被占用")
-	ErrEmailExists    = errors.New("邮箱已被注册")
+	ErrUsernameExists     = errors.New("用户名已被占用")
+	ErrEmailExists        = errors.New("邮箱已被注册")
+	ErrInvalidCredentials = errors.New("用户名或密码错误")
 )
 
 type UserService struct {
-	userDAO *dao.UserDAO // Service 依赖 DAO 来读写数据库
+	userDAO *dao.UserDAO     // Service 依赖 DAO 来读写数据库
+	jwtCfg  config.JWTConfig //持有 JWT 配置（密钥和过期时间）
 }
 
-func NewUserService(userDAO *dao.UserDAO) *UserService {
-	return &UserService{userDAO: userDAO}
+func NewUserService(userDAO *dao.UserDAO, jwtCfg config.JWTConfig) *UserService {
+	return &UserService{
+		userDAO: userDAO,
+		jwtCfg:  jwtCfg,
+	}
 }
 
 // Register 处理用户注册的核心业务
@@ -75,4 +81,33 @@ func (s *UserService) Register(username, email, password string) (*model.User, e
 
 	// 此时 user.ID 已经被 GORM 自动填上了数据库生成的真实主键，直接返回
 	return user, nil
+}
+
+// Login 处理用户登录核心业务
+// 参数：明文用户名、明文密码
+// 返回值：签发好的 JWT 字符串、用户对象、错误
+func (s *UserService) Login(username, password string) (string, *model.User, error) {
+	// 1. 去数据库按用户名查人
+	user, err := s.userDAO.GetByUsername(username)
+	if err != nil {
+		// 如果错误是“查无此人”，转换成统一的“用户名或密码错误”返回
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return "", nil, ErrInvalidCredentials
+		}
+		// 如果是数据库断连等真故障，原样把错误往上抛
+		return "", nil, err
+	}
+
+	// 2. 用第 3.3 步写的 bcrypt 工具比对密码
+	// user.PasswordHash 是数据库里存的乱码密文，password 是用户刚输入的明文
+	if !utils.CheckPassword(user.PasswordHash, password) {
+		return "", nil, ErrInvalidCredentials
+	}
+
+	// 3. 账号密码都对了！用服务器密钥签发一张 JWT 门票
+	token, err := utils.GenerateToken(user.ID, user.Username, s.jwtCfg.Secret, s.jwtCfg.ExpireHours)
+	if err != nil {
+		return "", nil, err
+	}
+	return token, user, nil
 }

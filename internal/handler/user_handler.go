@@ -5,6 +5,8 @@ import (
 	"log"
 	"net/http"
 
+	"github.com/Zippylangking/taskhub/internal/middleware"
+	"github.com/Zippylangking/taskhub/internal/model"
 	"github.com/Zippylangking/taskhub/internal/service"
 	"github.com/Zippylangking/taskhub/pkg/response"
 	"github.com/gin-gonic/gin"
@@ -26,6 +28,18 @@ type RegisterReq struct {
 	Username string `json:"username" binding:"required,min=3,max=32"`
 	Email    string `json:"email" binding:"required,email"`
 	Password string `json:"password" binding:"required,min=6,max=32"`
+}
+
+// LoginReq 登录接口接收的 JSON 结构
+type LoginReq struct {
+	Username string `json:"username" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+// LoginResp 登录成功后返回给前端的 JSON 结构
+type LoginResp struct {
+	Token string      `json:"token"`
+	User  *model.User `json:"user"`
 }
 
 // Register 处理 POST /api/v1/auth/register 请求
@@ -59,4 +73,46 @@ func (h *UserHandler) Register(c *gin.Context) {
 	// 在 model/user.go 里给 PasswordHash 写的 `json:"-"`
 	// 因为有它，这里转 JSON 时会自动隐藏密码哈希，绝对不会泄露给前端！
 	response.Success(c, user)
+}
+
+// Login 处理 POST /api/v1/auth/login 请求
+func (h *UserHandler) Login(c *gin.Context) {
+	// 1. 解析并校验参数（用户名和密码都不能为空）
+	var req LoginReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Fail(c, http.StatusBadRequest, 40001, err.Error())
+		return
+	}
+
+	// 2. 交给 Service 验证密码并签发 Token
+	token, user, err := h.userService.Login(req.Username, req.Password)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidCredentials) {
+			// 401 表示身份认证失败
+			response.Fail(c, http.StatusUnauthorized, 40101, err.Error())
+			return
+		}
+		log.Printf("[Login Error] %v", err)
+		response.Fail(c, http.StatusInternalServerError, 50001, err.Error())
+		return
+	}
+
+	// 3. 登录成功，返回 Token 和脱敏后的用户信息（PasswordHash 依然被 json:"-" 自动隐藏）
+	response.Success(c, LoginResp{
+		Token: token,
+		User:  user,
+	})
+}
+
+// GetProfile 处理 GET /api/v1/user/me 请求（受保护接口，必须通过 JWTAuth 才能走到这里）
+func (h *UserHandler) GetProfile(c *gin.Context) {
+	// 直接从 c 的储物柜里，用中间件约定的常量键名取出当前登录人的 ID 和用户名
+	// c.GetUint 和 c.GetString 是 Gin 帮我们封装好的快捷取值方法
+	userID := c.GetUint(middleware.ContextUserIDKey)
+	username := c.GetString(middleware.ContextUsernameKey)
+
+	response.Success(c, gin.H{
+		"user_id":  userID,
+		"username": username,
+	})
 }

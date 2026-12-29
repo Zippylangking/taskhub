@@ -11,3 +11,7 @@ mysql:
   max_idle_conns: 10
   max_open_conns: 50
   conn_max_lifetime: 30 # 单位：分钟
+
+jwt:
+  secret: replace_with_your_own_secret_key
+  expire_hours: 24
