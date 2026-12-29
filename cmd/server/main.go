@@ -3,11 +3,10 @@ package main
 import (
 	"fmt"
 	"log"
-	"net/http"
 
 	"github.com/Zippylangking/taskhub/config"
 	"github.com/Zippylangking/taskhub/internal/dao"
-	"github.com/gin-gonic/gin"
+	"github.com/Zippylangking/taskhub/internal/router"
 )
 
 func main() {
@@ -23,16 +22,9 @@ func main() {
 	log.Println("MySQL 连接与表结构迁移成功！")
 
 	//设置 Gin 运行模式并启动服务
-	gin.SetMode(config.GlobalConfig.Server.Mode)
+	//gin.SetMode(config.GlobalConfig.Server.Mode)
 
-	r := gin.Default()
-
-	r.GET("/ping", func(ctx *gin.Context) {
-		ctx.JSON(http.StatusOK, gin.H{
-			"code":    0,
-			"message": "TaskHub server is running!",
-		})
-	})
+	r := router.InitRouter(config.GlobalConfig.Server.Mode)
 
 	addr := fmt.Sprintf(":%d", config.GlobalConfig.Server.Port)
 	if err := r.Run(addr); err != nil {
