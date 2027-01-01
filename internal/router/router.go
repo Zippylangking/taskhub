@@ -35,6 +35,11 @@ func InitRouter(mode string) *gin.Engine {
 	tagService := service.NewTagService(tagDAO)
 	tagHandler := handler.NewTagHandler(tagService)
 
+	// === 依赖组装（自底向上，像搭积木一样拼起来）===  task表，task_tags表
+	taskDAO := dao.NewTaskDAO(dao.DB)
+	taskService := service.NewTaskService(taskDAO, tagDAO)
+	taskHandler := handler.NewTaskHandler(taskService)
+
 	// === API v1 路由分组 ===
 	// 用 r.Group 给所有业务接口统一加上 /api/v1 前缀，方便未来升级 v2 而不破坏旧客户端
 	v1 := r.Group("/api/v1")
@@ -49,10 +54,10 @@ func InitRouter(mode string) *gin.Engine {
 		}
 
 		// 2. 受保护分组：挂上 JWTAuth 门禁，下面注册的所有接口都必须先验票！
-		protect := v1.Group("")
-		protect.Use(middleware.JWTAuth(config.GlobalConfig.JWT.Secret))
+		protected := v1.Group("")
+		protected.Use(middleware.JWTAuth(config.GlobalConfig.JWT.Secret))
 		{
-			protect.GET("/user/me", userHandler.GetProfile)
+			protected.GET("/user/me", userHandler.GetProfile)
 			// 以后第 4 步写的任务 /tasks、笔记 /notes、标签 /tags 全都写在这个大括号里，
 			// 自动免费获得 JWT 保护
 
@@ -62,9 +67,16 @@ func InitRouter(mode string) *gin.Engine {
 			/* 注意看下面 3 个接口的 URL 都不写 /createTag、/deleteTag 这种动词，
 			而是统一用名词 /tags，靠 HTTP 方法 POST（增）、GET（查）、DELETE（删）
 			来表达动作——这就是标准 RESTful 设计。 */
-			protect.POST("/tags", tagHandler.Create)
-			protect.GET("/tags", tagHandler.List)
-			protect.DELETE("/tags/:id", tagHandler.Delete)
+			protected.POST("/tags", tagHandler.Create)
+			protected.GET("/tags", tagHandler.List)
+			protected.DELETE("/tags/:id", tagHandler.Delete)
+
+			//===task table   task_tags table  任务创建与详情接口
+			protected.POST("/tasks", taskHandler.Create)
+			protected.GET("/tasks/:id", taskHandler.GetByID)
+
+			protected.PUT("/tasks/:id", taskHandler.Update) // <--- 新增
+			protected.DELETE("/tasks/:id", taskHandler.Delete)
 		}
 	}
 

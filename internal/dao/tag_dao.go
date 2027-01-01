@@ -53,3 +53,15 @@ func (d *TagDAO) DeleteByIDAndUserID(id, userID uint) (int64, error) {
 	//所以我们把 RowsAffected 返回给 Service 层：如果是 0，Service 就知道“要么这个标签根本不存在，
 	// 要么它属于别人”，从而准确地给前端返回 404
 }
+
+// GetByIDsAndUserID 一次性查出属于当前用户、且 ID 在给定列表里的所有标签
+// 生成 SQL: SELECT * FROM tags WHERE id IN (1, 2) AND user_id = 1
+func (d *TagDAO) GetByIDAndUserID(ids []uint, userID uint) ([]model.Tag, error) {
+	var tags []model.Tag
+	// 注意：这里是查多个标签，所以用 Find，不用 First
+	err := d.db.Where("id IN ? AND user_id=?", ids, userID).Find(&tags).Error
+	if err != nil {
+		return nil, err
+	}
+	return tags, nil
+}
