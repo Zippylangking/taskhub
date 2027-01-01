@@ -25,10 +25,15 @@ func InitRouter(mode string) *gin.Engine {
 		})
 	})
 
-	// === 依赖组装（自底向上，像搭积木一样拼起来） ===
+	// === 依赖组装（自底向上，像搭积木一样拼起来） ===  user表
 	userDAO := dao.NewUserDAO(dao.DB)
 	userService := service.NewUserService(userDAO, config.GlobalConfig.JWT)
 	userHandler := handler.NewUserHandler(userService)
+
+	// === 依赖组装（自底向上，像搭积木一样拼起来） ===  tag表
+	tagDAO := dao.NewTagDAO(dao.DB)
+	tagService := service.NewTagService(tagDAO)
+	tagHandler := handler.NewTagHandler(tagService)
 
 	// === API v1 路由分组 ===
 	// 用 r.Group 给所有业务接口统一加上 /api/v1 前缀，方便未来升级 v2 而不破坏旧客户端
@@ -50,6 +55,16 @@ func InitRouter(mode string) *gin.Engine {
 			protect.GET("/user/me", userHandler.GetProfile)
 			// 以后第 4 步写的任务 /tasks、笔记 /notes、标签 /tags 全都写在这个大括号里，
 			// 自动免费获得 JWT 保护
+
+			//===tag table
+			// 新增：标签管理接口（标准的 RESTful 风格：同一个 /tags 路径，
+			// 用 POST/GET/DELETE 区分动作）
+			/* 注意看下面 3 个接口的 URL 都不写 /createTag、/deleteTag 这种动词，
+			而是统一用名词 /tags，靠 HTTP 方法 POST（增）、GET（查）、DELETE（删）
+			来表达动作——这就是标准 RESTful 设计。 */
+			protect.POST("/tags", tagHandler.Create)
+			protect.GET("/tags", tagHandler.List)
+			protect.DELETE("/tags/:id", tagHandler.Delete)
 		}
 	}
 
