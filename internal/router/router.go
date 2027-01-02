@@ -73,9 +73,10 @@ func InitRouter(mode string) *gin.Engine {
 
 			//===task table   task_tags table  任务创建与详情接口
 			protected.POST("/tasks", taskHandler.Create)
-			protected.GET("/tasks/:id", taskHandler.GetByID)
+			protected.GET("/tasks", taskHandler.List)
 
-			protected.PUT("/tasks/:id", taskHandler.Update) // <--- 新增
+			protected.GET("/tasks/:id", taskHandler.GetByID)
+			protected.PUT("/tasks/:id", taskHandler.Update)
 			protected.DELETE("/tasks/:id", taskHandler.Delete)
 		}
 	}

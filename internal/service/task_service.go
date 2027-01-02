@@ -35,6 +35,23 @@ type UpdateTaskInput struct {
 	TagIDs      *[]uint
 }
 
+// ListTasksInput Service 层接收的列表查询条件
+type ListTasksInput struct {
+	Status    *int8
+	GroupName string
+	TagID     uint
+	Page      int
+	PageSize  int
+}
+
+// ListTasksResult 统一的分页返回结构（包含当前页数据 + 分页元信息）
+type ListTasksResult struct {
+	List     []model.Task `json:"list"`
+	Total    int64        `json:"total"`
+	Page     int          `json:"page"`
+	PageSize int          `json:"page_size"`
+}
+
 type TaskService struct {
 	taskDAO *dao.TaskDAO //要找 taskDAO 落库
 	tagDAO  *dao.TagDAO  // 需要用它来校验前端传来的 tag_ids 是否合法
@@ -210,4 +227,37 @@ func (s *TaskService) DeleteTask(userID, taskID uint) error {
 		return ErrTaskNotFound
 	}
 	return nil
+}
+
+// ListTasks 查询当前用户的任务列表
+func (s *TaskService) ListTasks(userID uint, input ListTasksInput) (*ListTasksResult, error) {
+	// 分页参数兜底与防刷保护
+	page := input.Page
+	if page <= 0 {
+		page = 1 // 没传或传了负数，默认看第 1 页
+	}
+	pageSize := input.PageSize
+	if input.PageSize <= 0 {
+		pageSize = 10 // 没传默认每页 10 条
+	} else if input.PageSize > 50 {
+		pageSize = 50 // 最高只允许一次查 50 条，防止恶意一次拉取全库拖垮服务器
+	}
+
+	tasks, total, err := s.taskDAO.List(dao.TaskListFilter{
+		UserID:    userID,
+		Status:    input.Status,
+		GroupName: input.GroupName,
+		TagID:     input.TagID,
+		Page:      page,
+		PageSize:  pageSize,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &ListTasksResult{
+		List:     tasks,
+		Total:    total,
+		Page:     page,
+		PageSize: pageSize,
+	}, nil
 }

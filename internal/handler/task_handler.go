@@ -43,6 +43,16 @@ type UpdateTaskReq struct {
 	TagIDs      *[]uint    `json:"tag_ids"`
 }
 
+// ListTasksReq 解析 GET /api/v1/tasks?... 问号后面的所有参数
+// 注意：GET 查询参数必须用 form:"..." 标签，不能写 json:"..."！
+type ListTasksReq struct {
+	Status    *int8  `form:"status" binding:"omitempty,oneof=0 1 2"`
+	GroupName string `form:"group_name"`
+	TagID     uint   `form:"tag_id"`
+	Page      int    `form:"page"`
+	PageSize  int    `form:"page_size"`
+}
+
 // Create 处理 POST /api/v1/tasks
 func (h *TaskHandler) Create(c *gin.Context) {
 	var req CreateTaskReq
@@ -161,4 +171,32 @@ func (h *TaskHandler) Delete(c *gin.Context) {
 		return
 	}
 	response.Success(c, gin.H{"deleted_id": taskID})
+}
+
+// List 处理 GET /api/v1/tasks
+func (h *TaskHandler) List(c *gin.Context) {
+	var req ListTasksReq
+
+	// ShouldBindQuery 专门负责从 URL 问号后面提取参数，按 form 标签填进结构体并做校验
+	if err := c.ShouldBindQuery(&req); err != nil {
+		response.Fail(c, http.StatusBadRequest, 40001, "查询参数不合法: "+err.Error())
+		return
+	}
+
+	userID := c.GetUint(middleware.ContextUserIDKey)
+	result, err := h.taskService.ListTasks(userID, service.ListTasksInput{
+		Status:    req.Status,
+		GroupName: req.GroupName,
+		TagID:     req.TagID,
+		Page:      req.Page,
+		PageSize:  req.PageSize,
+	})
+
+	if err != nil {
+		log.Printf("[ListTasks Error] %v", err)
+		response.Fail(c, http.StatusInternalServerError, 50010, "获取任务列表失败")
+		return
+	}
+
+	response.Success(c, result)
 }
